@@ -1,5 +1,5 @@
 Name:           antigravity-cli
-Version:        1.5.23
+Version:        1.5.24
 Release:        1%{?dist}
 Summary:        Command-line interface for Google Antigravity
 
@@ -61,6 +61,9 @@ ln -sf agy %{buildroot}%{_bindir}/antigravity-cli
 %{_libexecdir}/antigravity-cli/agy
 
 %changelog
+* Fri Dec 04 2026 Azhar Momin <azhar-momin@outlook.com> - 1.5.24-1
+- Upstream release update to 1.5.24
+
 * Thu Dec 03 2026 Azhar Momin <azhar-momin@outlook.com> - 1.5.23-1
 - Upstream release update to 1.5.23
 
