@@ -1,5 +1,5 @@
 Name:           herdr-app
-Version:        0.1.18
+Version:        0.1.20
 %global core_version 0.1.22
 Release:        1%{?dist}
 Summary:        Desktop workspace manager for AI coding agents
@@ -77,6 +77,9 @@ test -L %{buildroot}%{_bindir}/hc
 %{_datadir}/icons/hicolor/scalable/apps/herdr-app.svg
 
 %changelog
+* Fri Dec 04 2026 Azhar Momin <azhar-momin@outlook.com> - 0.1.20-1
+- Upstream release update to 0.1.20
+
 * Sat Nov 28 2026 Azhar Momin <azhar-momin@outlook.com> - 0.1.18-1
 - Initial Fedora RPM packaging for Herdr Desktop App 0.1.18
 - Native GPUI-accelerated desktop workspace interface
