@@ -1,5 +1,5 @@
 Name:           orca-ide
-Version:        1.4.288
+Version:        1.4.290
 Release:        1%{?dist}
 Summary:        Next-gen IDE for parallel agentic development
 
@@ -103,6 +103,9 @@ appstream-util validate-relax --nonet %{buildroot}%{_datadir}/metainfo/orca-ide.
 %{_datadir}/icons/hicolor/*/apps/orca-ide.png
 
 %changelog
+* Fri Dec 04 2026 Azhar Momin <azhar-momin@outlook.com> - 1.4.290-1
+- Upstream release update to 1.4.290
+
 * Fri Dec 04 2026 Azhar Momin <azhar-momin@outlook.com> - 1.4.288-1
 - Upstream release update to 1.4.288
 
