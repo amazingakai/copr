@@ -42,21 +42,6 @@ sudo dnf install -y claude-desktop
 # Delta
 sudo dnf install -y delta
 
-# Herdr
-sudo dnf install -y herdr
-
-# Herdr Desktop
-sudo dnf install -y herdr-app
-
-# OpenCode CLI
-sudo dnf install -y opencode
-
-# OpenCode Desktop
-sudo dnf install -y opencode-desktop
-
-# Orca IDE
-sudo dnf install -y orca-ide
-
 # Slack Desktop Client
 sudo dnf install -y slack
 
@@ -82,11 +67,6 @@ sudo dnf install -y zoom
 | **`claude-code`**      | `claude`           | `2.1.337-1`    | [![Build Status](https://copr.fedorainfracloud.org/coprs/amazingakai/copr/package/claude-code/status_image/last_build.png)](https://copr.fedorainfracloud.org/coprs/amazingakai/copr/package/claude-code/)           | Claude Code Terminal Agent CLI            |
 | **`claude-desktop`**   | `claude-desktop`   | `18.35363.2-1`  | [![Build Status](https://copr.fedorainfracloud.org/coprs/amazingakai/copr/package/claude-desktop/status_image/last_build.png)](https://copr.fedorainfracloud.org/coprs/amazingakai/copr/package/claude-desktop/)     | Claude Desktop Application & Code Agent   |
 | **`delta`**            | `delta`            | `0.31.2-1`     | [![Build Status](https://copr.fedorainfracloud.org/coprs/amazingakai/copr/package/delta/status_image/last_build.png)](https://copr.fedorainfracloud.org/coprs/amazingakai/copr/package/delta/)                       | AI-native Collaborative Code Editor       |
-| **`herdr`**            | `herdr`            | `0.9.5-1`      | [![Build Status](https://copr.fedorainfracloud.org/coprs/amazingakai/copr/package/herdr/status_image/last_build.png)](https://copr.fedorainfracloud.org/coprs/amazingakai/copr/package/herdr/)                       | Terminal Workspace Manager for AI Agents  |
-| **`herdr-app`**        | `herdr-app`        | `0.1.20-1`     | [![Build Status](https://copr.fedorainfracloud.org/coprs/amazingakai/copr/package/herdr-app/status_image/last_build.png)](https://copr.fedorainfracloud.org/coprs/amazingakai/copr/package/herdr-app/)               | Desktop Workspace Manager for AI Agents   |
-| **`opencode`**         | `opencode`         | `2.4.5-1`      | [![Build Status](https://copr.fedorainfracloud.org/coprs/amazingakai/copr/package/opencode/status_image/last_build.png)](https://copr.fedorainfracloud.org/coprs/amazingakai/copr/package/opencode/)                 | Open-source AI Coding Agent for Terminal  |
-| **`opencode-desktop`** | `opencode-desktop` | `2.4.5-1`      | [![Build Status](https://copr.fedorainfracloud.org/coprs/amazingakai/copr/package/opencode-desktop/status_image/last_build.png)](https://copr.fedorainfracloud.org/coprs/amazingakai/copr/package/opencode-desktop/) | OpenCode Desktop GUI Application          |
-| **`orca-ide`**         | `orca-ide`         | `1.4.291-1`    | [![Build Status](https://copr.fedorainfracloud.org/coprs/amazingakai/copr/package/orca-ide/status_image/last_build.png)](https://copr.fedorainfracloud.org/coprs/amazingakai/copr/package/orca-ide/)                 | Next-gen IDE for Parallel Agentic Dev     |
 | **`slack`**            | `slack`            | `4.53.287-1`   | [![Build Status](https://copr.fedorainfracloud.org/coprs/amazingakai/copr/package/slack/status_image/last_build.png)](https://copr.fedorainfracloud.org/coprs/amazingakai/copr/package/slack/)                       | Slack Desktop Client                      |
 | **`starship`**         | `starship`         | `1.27.0-1`     | [![Build Status](https://copr.fedorainfracloud.org/coprs/amazingakai/copr/package/starship/status_image/last_build.png)](https://copr.fedorainfracloud.org/coprs/amazingakai/copr/package/starship/)                 | Cross-shell Prompt for Astronauts         |
 | **`zed`**              | `zed`              | `1.31.0-1`     | [![Build Status](https://copr.fedorainfracloud.org/coprs/amazingakai/copr/package/zed/status_image/last_build.png)](https://copr.fedorainfracloud.org/coprs/amazingakai/copr/package/zed/)                           | High-performance, Multiplayer Code Editor |
@@ -96,4 +76,4 @@ sudo dnf install -y zoom
 
 ## License
 
-This packaging repository and automation scripts are licensed under the [MIT License](LICENSE). Google Antigravity, Antigravity IDE, `agy`, Slack, Zoom, Claude Desktop, Claude Code, Orca, OpenCode, Herdr, Zed, and Delta binaries are subject to their respective terms of service and software licenses.
+This packaging repository and automation scripts are licensed under the [MIT License](LICENSE). Google Antigravity, Antigravity IDE, `agy`, Slack, Zoom, Claude Desktop, Claude Code, Zed, and Delta binaries are subject to their respective terms of service and software licenses.

@@ -25,6 +25,14 @@ from typing import Any, TypedDict
 from packaging.version import parse as parse_version
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+GROUPED_PR_BRANCH = "update/minor-patch"
+
+
+class _UnsetType:
+    pass
+
+
+_UNSET = _UnsetType()
 
 
 class PackageUpdate(TypedDict):
@@ -117,51 +125,6 @@ PACKAGES: dict[str, PackageDefinition] = {
             f"https://downloads.claude.ai/claude-code-releases/{v}/linux-arm64/claude.zst",
         ),
     ),
-    "orca-ide": PackageDefinition(
-        name="orca-ide",
-        source_type="github_api",
-        api_url="https://api.github.com/repos/stablyai/orca/releases/latest",
-        build_urls=lambda v, _: (
-            f"https://github.com/stablyai/orca/releases/download/v{v}/orca-ide-{v}.x86_64.rpm",
-            f"https://github.com/stablyai/orca/releases/download/v{v}/orca-ide-{v}.aarch64.rpm",
-        ),
-    ),
-    "opencode": PackageDefinition(
-        name="opencode",
-        source_type="github_api",
-        api_url="https://api.github.com/repos/anomalyco/opencode/releases",
-        build_urls=lambda v, _: (
-            f"https://github.com/anomalyco/opencode/releases/download/v{v}/opencode-linux-x64.tar.gz",
-            f"https://github.com/anomalyco/opencode/releases/download/v{v}/opencode-linux-arm64.tar.gz",
-        ),
-    ),
-    "opencode-desktop": PackageDefinition(
-        name="opencode-desktop",
-        source_type="github_api",
-        api_url="https://api.github.com/repos/anomalyco/opencode/releases",
-        build_urls=lambda v, _: (
-            f"https://github.com/anomalyco/opencode/releases/download/v{v}/opencode-desktop-linux-amd64.deb",
-            f"https://github.com/anomalyco/opencode/releases/download/v{v}/opencode-desktop-linux-arm64.deb",
-        ),
-    ),
-    "herdr": PackageDefinition(
-        name="herdr",
-        source_type="github_api",
-        api_url="https://api.github.com/repos/herdrdev/herdr/releases/latest",
-        build_urls=lambda v, _: (
-            f"https://github.com/herdrdev/herdr/releases/download/v{v}/herdr-linux-x86_64",
-            f"https://github.com/herdrdev/herdr/releases/download/v{v}/herdr-linux-aarch64",
-        ),
-    ),
-    "herdr-app": PackageDefinition(
-        name="herdr-app",
-        source_type="herdr_app_api",
-        api_url="https://releases.herdr.dev/app/latest.json",
-        build_urls=lambda v, _: (
-            f"https://releases.herdr.dev/app/{v}/herdr-app-linux-x86_64.tar.gz",
-            f"https://releases.herdr.dev/app/{v}/herdr-app-linux-aarch64.tar.gz",
-        ),
-    ),
     "zed": PackageDefinition(
         name="zed",
         source_type="github_api",
@@ -250,6 +213,11 @@ def get_current_spec_version(spec_path: Path) -> tuple[str, str | None]:
             if b_match:
                 build_id = b_match.group(1).strip()
     return version, build_id
+
+
+def is_major_update(cur_ver: str, latest_ver: str) -> bool:
+    """Return True if latest_ver bumps the major version component."""
+    return parse_version(latest_ver).major > parse_version(cur_ver).major
 
 
 def is_newer(
@@ -341,11 +309,6 @@ def check_package(
             if isinstance(data, dict) and "version" in data:
                 latest_ver = str(data["version"])
                 source_label = "Delta Release API"
-        elif pkg.source_type == "herdr_app_api":
-            data = fetch_json(pkg.api_url)
-            if isinstance(data, dict) and "version" in data:
-                latest_ver = str(data["version"])
-                source_label = "Herdr App Release API"
         else:
             data = fetch_json(pkg.api_url)
             if pkg.source_type == "updater_api":
@@ -481,23 +444,98 @@ def update_readme_version(pkg: str, new_version_release: str) -> None:
 # --- GitHub PR Integration ---
 
 
-def find_open_pr_for_package(pkg: str) -> dict[str, Any] | None:
+def _extract_spec_version_from_ref(
+    remote_ref: str, rel_spec_path: Path
+) -> tuple[str | None, str | None]:
+    """Read (version, build_id) from a spec file at a given git ref."""
+    remote_spec = git("show", f"{remote_ref}:{rel_spec_path}", check=False)
+    remote_ver: str | None = None
+    remote_build: str | None = None
+    if remote_spec.returncode == 0:
+        for line in remote_spec.stdout.splitlines():
+            v_match = re.match(r"^Version:\s*([^\s]+)", line)
+            if v_match:
+                remote_ver = v_match.group(1).strip()
+            b_match = re.match(r"^%global\s+build_id\s+([^\s]+)", line)
+            if b_match:
+                remote_build = b_match.group(1).strip()
+    return remote_ver, remote_build
+
+
+def _enable_auto_merge(pr_ref: str, label: str) -> None:
+    """Enable squash auto-merge on a PR, logging any failure without aborting."""
+    try:
+        gh("pr", "merge", pr_ref, "--auto", "--squash")
+        print(f"[{label}] Configured auto-merge for {pr_ref}.")
+    except (subprocess.SubprocessError, OSError) as e:
+        print(
+            f"[{label}] Note: Could not enable auto-merge on {pr_ref}: {e}",
+            file=sys.stderr,
+        )
+
+
+def list_open_prs(*, raise_on_error: bool = False) -> list[dict[str, Any]]:
+    """Return open pull requests from GitHub via gh CLI."""
     try:
         res = gh(
-            "pr", "list", "--state", "open", "--json", "number,title,headRefName,body"
+            "pr",
+            "list",
+            "--state",
+            "open",
+            "--limit",
+            "100",
+            "--json",
+            "number,title,headRefName,body",
         )
-        prs = json.loads(res.stdout)
-        for pr in prs:
-            head = pr.get("headRefName", "")
-            title = pr.get("title", "")
-            if (
-                re.search(rf"^update/{re.escape(pkg)}-v?\d", head)
-                or f"({pkg})" in title
-            ):
-                return pr
+        return json.loads(res.stdout)
     except (subprocess.SubprocessError, json.JSONDecodeError, OSError) as e:
+        if raise_on_error:
+            raise
         print(f"Note: Could not query GitHub PRs: {e}", file=sys.stderr)
+        return []
+
+
+def is_grouped_pr(pr: dict[str, Any]) -> bool:
+    """Return True if the PR is the grouped minor/patch updates PR."""
+    return pr.get("headRefName", "") == GROUPED_PR_BRANCH
+
+
+def find_open_grouped_pr(
+    open_prs: list[dict[str, Any]] | None = None,
+) -> dict[str, Any] | None:
+    """Find the open grouped minor/patch PR if one exists."""
+    prs = open_prs if open_prs is not None else list_open_prs()
+    for pr in prs:
+        if is_grouped_pr(pr):
+            return pr
     return None
+
+
+def find_open_pr_for_package(
+    pkg: str,
+    open_prs: list[dict[str, Any]] | None = None,
+) -> dict[str, Any] | None:
+    prs = open_prs if open_prs is not None else list_open_prs()
+    for pr in prs:
+        if is_grouped_pr(pr):
+            continue
+        head = pr.get("headRefName", "")
+        title = pr.get("title", "")
+        if re.search(rf"^update/{re.escape(pkg)}-v?\d", head) or f"({pkg})" in title:
+            return pr
+    return None
+
+
+def filter_minor_updates(
+    minor_updates: list[PackageUpdate],
+    open_prs: list[dict[str, Any]],
+) -> list[PackageUpdate]:
+    """Exclude packages that already have an open individual PR."""
+    return [
+        up
+        for up in minor_updates
+        if find_open_pr_for_package(up["package"], open_prs) is None
+    ]
 
 
 def get_open_pr_by_number(pr_number: int) -> dict[str, Any] | None:
@@ -519,13 +557,13 @@ def get_open_pr_by_number(pr_number: int) -> dict[str, Any] | None:
 
 def sync_pr_for_update(
     update_info: PackageUpdate,
-    existing_pr: dict[str, Any] | None = None,
+    existing_pr: dict[str, Any] | _UnsetType | None = _UNSET,
 ) -> None:
     pkg = update_info["package"]
     new_ver = update_info["latest_version"]
     new_build = update_info["build_id"]
 
-    if existing_pr is None:
+    if isinstance(existing_pr, _UnsetType):
         existing_pr = find_open_pr_for_package(pkg)
 
     branch_name = (
@@ -550,26 +588,15 @@ def sync_pr_for_update(
         )
 
         rel_spec_path = update_info["spec_path"].relative_to(REPO_ROOT)
-        remote_spec = git("show", f"{remote_ref}:{rel_spec_path}", check=False)
-        remote_ver: str | None = None
-        remote_build: str | None = None
-        if remote_spec.returncode == 0:
-            for line in remote_spec.stdout.splitlines():
-                v_match = re.match(r"^Version:\s*([^\s]+)", line)
-                if v_match:
-                    remote_ver = v_match.group(1).strip()
-                b_match = re.match(r"^%global\s+build_id\s+([^\s]+)", line)
-                if b_match:
-                    remote_build = b_match.group(1).strip()
+        remote_ver, remote_build = _extract_spec_version_from_ref(
+            remote_ref, rel_spec_path
+        )
 
         if is_rebased and remote_ver == new_ver and remote_build == new_build:
             print(
                 f"[{pkg}] Open PR #{pr_number} on '{branch_name}' is already up-to-date with upstream {new_ver} and origin/master."
             )
-            try:
-                gh("pr", "merge", str(pr_number), "--auto", "--squash")
-            except (subprocess.SubprocessError, OSError):
-                pass
+            _enable_auto_merge(str(pr_number), pkg)
             return
 
         print(
@@ -618,14 +645,7 @@ def sync_pr_for_update(
                     f"[{pkg}] Note: Could not update PR metadata: {e}",
                     file=sys.stderr,
                 )
-            try:
-                gh("pr", "merge", str(pr_number), "--auto", "--squash")
-                print(f"[{pkg}] Configured auto-merge for PR #{pr_number}.")
-            except (subprocess.SubprocessError, OSError) as e:
-                print(
-                    f"[{pkg}] Note: Could not enable auto-merge on PR #{pr_number}: {e}",
-                    file=sys.stderr,
-                )
+            _enable_auto_merge(str(pr_number), pkg)
         elif status:
             try:
                 create_res = gh(
@@ -641,19 +661,203 @@ def sync_pr_for_update(
                     "master",
                 )
                 print(f"[{pkg}] Created Pull Request for '{branch_name}'.")
-                try:
-                    pr_url = create_res.stdout.strip()
-                    gh("pr", "merge", pr_url, "--auto", "--squash")
-                    print(f"[{pkg}] Configured auto-merge for '{branch_name}'.")
-                except (subprocess.SubprocessError, OSError) as e:
-                    print(
-                        f"[{pkg}] Note: Could not enable auto-merge: {e}",
-                        file=sys.stderr,
-                    )
+                _enable_auto_merge(create_res.stdout.strip(), pkg)
             except subprocess.CalledProcessError as e:
                 if "already exists" in (e.stderr or "").lower():
                     print(
                         f"[{pkg}] Pull Request already exists for '{branch_name}'.",
+                        file=sys.stderr,
+                    )
+                else:
+                    raise
+    finally:
+        git("checkout", "-f", "master", check=False)
+
+
+def _close_grouped_pr(pr_number: int, comment: str) -> None:
+    """Close a stale grouped PR with a comment and delete its branch."""
+    try:
+        gh(
+            "pr",
+            "close",
+            str(pr_number),
+            "--comment",
+            comment,
+            "--delete-branch",
+        )
+    except (subprocess.SubprocessError, OSError) as e:
+        print(
+            f"[minor-patch] Note: Could not close PR #{pr_number}: {e}",
+            file=sys.stderr,
+        )
+
+
+def sync_grouped_pr(
+    updates: list[PackageUpdate],
+    existing_pr: dict[str, Any] | _UnsetType | None = _UNSET,
+) -> None:
+    """Create or update a single grouped PR for all minor/patch package updates."""
+    if isinstance(existing_pr, _UnsetType):
+        existing_pr = find_open_grouped_pr()
+
+    if not updates:
+        if existing_pr:
+            pr_number = existing_pr["number"]
+            print(
+                f"[minor-patch] No minor/patch updates remain. Closing stale PR #{pr_number}..."
+            )
+            _close_grouped_pr(
+                pr_number, "No minor/patch updates remain for this grouped PR."
+            )
+        return
+
+    git("fetch", "--prune", "origin", check=False)
+
+    if existing_pr:
+        pr_number = existing_pr["number"]
+        remote_ref = f"origin/{GROUPED_PR_BRANCH}"
+        remote_exists = (
+            git("rev-parse", "--verify", remote_ref, check=False).returncode == 0
+        )
+        is_rebased = (
+            remote_exists
+            and git(
+                "merge-base", "--is-ancestor", "origin/master", remote_ref, check=False
+            ).returncode
+            == 0
+        )
+
+        expected_pkgs = {up["package"] for up in updates}
+        remote_pkgs: set[str] = set()
+        if remote_exists:
+            diff_res = git(
+                "diff", "--name-only", "origin/master", remote_ref, check=False
+            )
+            if diff_res.returncode == 0:
+                for line in diff_res.stdout.splitlines():
+                    parts = line.split("/")
+                    if len(parts) >= 2 and parts[0] == "packages":
+                        remote_pkgs.add(parts[1])
+
+        all_match = is_rebased and remote_pkgs == expected_pkgs
+        if all_match:
+            for up in updates:
+                rel_spec_path = up["spec_path"].relative_to(REPO_ROOT)
+                remote_ver, remote_build = _extract_spec_version_from_ref(
+                    remote_ref, rel_spec_path
+                )
+                if (
+                    remote_ver != up["latest_version"]
+                    or remote_build != up["build_id"]
+                ):
+                    all_match = False
+                    break
+
+        if all_match:
+            print(
+                f"[minor-patch] Open PR #{pr_number} on '{GROUPED_PR_BRANCH}' is already up-to-date with upstream and origin/master."
+            )
+            _enable_auto_merge(str(pr_number), "minor-patch")
+            return
+
+        print(
+            f"[minor-patch] Found open PR #{pr_number} on '{GROUPED_PR_BRANCH}'. Resetting cleanly from origin/master..."
+        )
+    else:
+        print(
+            f"[minor-patch] Creating branch '{GROUPED_PR_BRANCH}' from origin/master..."
+        )
+
+    try:
+        git("checkout", "-B", GROUPED_PR_BRANCH, "origin/master")
+
+        for up in updates:
+            update_spec_file(up["spec_path"], up["latest_version"], up["build_id"])
+            update_readme_version(up["package"], f"{up['latest_version']}-1")
+
+        status = git("status", "--porcelain", check=False).stdout.strip()
+        if not status:
+            print(
+                "[minor-patch] No changes detected after applying updates from origin/master."
+            )
+            if existing_pr:
+                _close_grouped_pr(
+                    existing_pr["number"],
+                    "No minor/patch updates remain for this grouped PR.",
+                )
+            return
+
+        paths_to_add = [str(up["spec_path"]) for up in updates]
+        if (REPO_ROOT / "README.md").is_file():
+            paths_to_add.append("README.md")
+        git("add", *paths_to_add)
+
+        if len(updates) == 1:
+            up0 = updates[0]
+            commit_title = (
+                f"chore: update {up0['package']} to {up0['latest_version']}"
+            )
+        else:
+            commit_title = f"chore: update {len(updates)} packages (minor/patch)"
+
+        commit_lines = [
+            f"- {up['package']}: {up['current_version']} -> {up['latest_version']}"
+            for up in updates
+        ]
+        commit_msg = commit_title + "\n\n" + "\n".join(commit_lines)
+        git("commit", "-m", commit_msg)
+        git("push", "--force-with-lease", "-u", "origin", GROUPED_PR_BRANCH)
+        print(f"[minor-patch] Pushed updated commit to '{GROUPED_PR_BRANCH}'.")
+
+        title = commit_title
+
+        pkg_sections = []
+        for up in updates:
+            indented_url = "\n".join(
+                f"  {line}" for line in up["url"].splitlines()
+            )
+            pkg_sections.append(
+                f"- **{up['package']}**: `{up['current_version']}` → `{up['latest_version']}`\n{indented_url}"
+            )
+        body = (
+            "Automated grouped update for minor and patch releases:\n\n"
+            + "\n".join(pkg_sections)
+            + "\n\nReview spec changes and merge to trigger Fedora COPR build."
+        )
+
+        if existing_pr:
+            pr_number = existing_pr["number"]
+            try:
+                gh("pr", "edit", str(pr_number), "--title", title, "--body", body)
+                print(f"[minor-patch] Updated PR #{pr_number} metadata.")
+            except (subprocess.SubprocessError, OSError) as e:
+                print(
+                    f"[minor-patch] Note: Could not update PR metadata: {e}",
+                    file=sys.stderr,
+                )
+            _enable_auto_merge(str(pr_number), "minor-patch")
+        else:
+            try:
+                create_res = gh(
+                    "pr",
+                    "create",
+                    "--title",
+                    title,
+                    "--body",
+                    body,
+                    "--head",
+                    GROUPED_PR_BRANCH,
+                    "--base",
+                    "master",
+                )
+                print(
+                    f"[minor-patch] Created Pull Request for '{GROUPED_PR_BRANCH}'."
+                )
+                _enable_auto_merge(create_res.stdout.strip(), "minor-patch")
+            except subprocess.CalledProcessError as e:
+                if "already exists" in (e.stderr or "").lower():
+                    print(
+                        f"[minor-patch] Pull Request already exists for '{GROUPED_PR_BRANCH}'.",
                         file=sys.stderr,
                     )
                 else:
@@ -702,6 +906,18 @@ def main() -> None:
         print(f"Warning: Failed to fetch upstream info: {e}", file=sys.stderr)
         return
 
+    updates = [up for up in all_updates.values() if up is not None]
+    major_updates = [
+        up
+        for up in updates
+        if is_major_update(up["current_version"], up["latest_version"])
+    ]
+    all_minor_updates = [
+        up
+        for up in updates
+        if not is_major_update(up["current_version"], up["latest_version"])
+    ]
+
     # Handle --refresh-pr <NUMBER>
     if args.refresh_pr:
         pr = get_open_pr_by_number(args.refresh_pr)
@@ -711,6 +927,12 @@ def main() -> None:
                 file=sys.stderr,
             )
             sys.exit(1)
+        if is_grouped_pr(pr):
+            open_prs = list_open_prs(raise_on_error=True)
+            minor_updates = filter_minor_updates(all_minor_updates, open_prs)
+            print(f"Refreshing grouped minor/patch PR #{args.refresh_pr}...")
+            sync_grouped_pr(minor_updates, existing_pr=pr)
+            return
         target_pkg = None
         for p in PACKAGES:
             head = pr.get("headRefName", "")
@@ -733,10 +955,18 @@ def main() -> None:
 
     # Handle --refresh [all|pkg]
     if args.refresh:
+        open_prs = list_open_prs(raise_on_error=True)
+        grouped_pr = find_open_grouped_pr(open_prs)
+        minor_updates = filter_minor_updates(all_minor_updates, open_prs)
         target_pkgs = list(PACKAGES.keys()) if args.refresh == "all" else [args.refresh]
+        for p in target_pkgs:
+            if p not in PACKAGES:
+                print(f"Error: Unknown package '{p}'.", file=sys.stderr)
+                sys.exit(1)
+
         refreshed_any = False
         for p in target_pkgs:
-            pr = find_open_pr_for_package(p)
+            pr = find_open_pr_for_package(p, open_prs)
             if pr:
                 info = latest_info.get(p)
                 if info:
@@ -745,12 +975,31 @@ def main() -> None:
                     refreshed_any = True
             else:
                 up = all_updates.get(p)
-                if up:
+                if up and is_major_update(up["current_version"], up["latest_version"]):
                     print(
-                        f"No open PR for '{p}', but update {up['latest_version']} is available. Creating PR..."
+                        f"No open PR for '{p}', and major update {up['latest_version']} is available. Creating PR..."
                     )
-                    sync_pr_for_update(up)
+                    sync_pr_for_update(up, existing_pr=None)
                     refreshed_any = True
+
+        if args.refresh == "all":
+            if grouped_pr or minor_updates:
+                sync_grouped_pr(minor_updates, existing_pr=grouped_pr)
+                refreshed_any = True
+        else:
+            pkg_name = args.refresh
+            has_individual_pr = find_open_pr_for_package(pkg_name, open_prs) is not None
+            target_up = all_updates.get(pkg_name)
+            is_target_minor = (
+                target_up is not None
+                and not is_major_update(
+                    target_up["current_version"], target_up["latest_version"]
+                )
+            )
+            if not has_individual_pr and (is_target_minor or grouped_pr is not None):
+                sync_grouped_pr(minor_updates, existing_pr=grouped_pr)
+                refreshed_any = True
+
         if not refreshed_any:
             print(
                 "No open PRs found to refresh and all target packages are up to date."
@@ -758,12 +1007,16 @@ def main() -> None:
         return
 
     # Standard check / update flow
-    updates = [up for up in all_updates.values() if up is not None]
     for pkg in PACKAGES:
         up = all_updates.get(pkg)
         if up:
+            kind = (
+                "major"
+                if is_major_update(up["current_version"], up["latest_version"])
+                else "minor/patch"
+            )
             print(
-                f"[{pkg}] Update available: {up['current_version']} -> {up['latest_version']}"
+                f"[{pkg}] Update available ({kind}): {up['current_version']} -> {up['latest_version']}"
             )
         else:
             print(f"[{pkg}] Up to date.")
@@ -773,20 +1026,28 @@ def main() -> None:
         return
 
     if args.create_pr:
-        # First, ensure any existing open PRs are up to date and rebased against origin/master
+        open_prs = list_open_prs(raise_on_error=True)
+
+        # First, ensure any existing open individual PRs are up to date and rebased against origin/master
         for p, info in latest_info.items():
-            open_pr = find_open_pr_for_package(p)
+            open_pr = find_open_pr_for_package(p, open_prs)
             if open_pr:
                 print(
                     f"Checking open PR #{open_pr['number']} for '{p}' to ensure it is rebased against origin/master..."
                 )
                 sync_pr_for_update(info, existing_pr=open_pr)
 
-        # Then, create PRs for packages that have updates and don't yet have an open PR
-        for up in updates:
-            open_pr = find_open_pr_for_package(up["package"])
+        # Create individual PRs for major updates that don't yet have an open PR
+        for up in major_updates:
+            open_pr = find_open_pr_for_package(up["package"], open_prs)
             if not open_pr:
-                sync_pr_for_update(up)
+                sync_pr_for_update(up, existing_pr=None)
+
+        # Group remaining minor/patch updates into a single PR (excluding packages with open individual PRs)
+        minor_updates = filter_minor_updates(all_minor_updates, open_prs)
+        grouped_pr = find_open_grouped_pr(open_prs)
+        if minor_updates or grouped_pr:
+            sync_grouped_pr(minor_updates, existing_pr=grouped_pr)
     else:
         if not updates:
             print("All packages are currently up-to-date with upstream.")

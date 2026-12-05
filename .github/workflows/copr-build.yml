@@ -19,6 +19,9 @@ on:
         default: "all"
         type: string
 
+permissions:
+  contents: read
+
 jobs:
   determine-packages:
     runs-on: ubuntu-latest
@@ -32,18 +35,39 @@ jobs:
 
       - name: Determine changed packages
         id: set-matrix
+        env:
+          INPUT_PACKAGE: ${{ inputs.package }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.sha }}
         run: |
+          shopt -s nullglob
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            if [ "${{ inputs.package }}" = "all" ]; then
-              JSON_ARRAY=$(ls packages | jq -R -s -c 'split("\n") | map(select(length > 0))')
+            if [ "${INPUT_PACKAGE}" = "all" ]; then
+              EXISTING=""
+              for spec in packages/*/*.spec; do
+                pkg=$(basename "$(dirname "$spec")")
+                if [ "$spec" = "packages/${pkg}/${pkg}.spec" ]; then
+                  EXISTING="${EXISTING}${pkg}\n"
+                fi
+              done
+              if [ -z "$EXISTING" ]; then
+                JSON_ARRAY="[]"
+              else
+                JSON_ARRAY=$(printf "$EXISTING" | jq -R -s -c 'split("\n") | map(select(length > 0))')
+              fi
               echo "packages=$JSON_ARRAY" >> "$GITHUB_OUTPUT"
             else
-              echo "packages=[\"${{ inputs.package }}\"]" >> "$GITHUB_OUTPUT"
+              if [ ! -f "packages/${INPUT_PACKAGE}/${INPUT_PACKAGE}.spec" ]; then
+                echo "::error::Spec file not found: packages/${INPUT_PACKAGE}/${INPUT_PACKAGE}.spec"
+                exit 1
+              fi
+              JSON_ARRAY=$(jq -n -c --arg pkg "$INPUT_PACKAGE" '[$pkg]')
+              echo "packages=$JSON_ARRAY" >> "$GITHUB_OUTPUT"
             fi
           elif [ "${{ github.event_name }}" = "pull_request" ]; then
-            BASE="${{ github.event.pull_request.base.sha }}"
-            HEAD="${{ github.event.pull_request.head.sha }}"
-            CHANGED=$(git diff --name-only "$BASE" "$HEAD" | grep -E '^packages/' | cut -d/ -f2 | sort -u || true)
+            CHANGED=$(git diff --name-only "${PR_BASE}...${PR_HEAD}" | grep -E '^packages/' | cut -d/ -f2 | sort -u || true)
             EXISTING=""
             for pkg in $CHANGED; do
               if [ -d "packages/$pkg" ] && [ -f "packages/$pkg/$pkg.spec" ]; then
@@ -57,16 +81,17 @@ jobs:
             fi
             echo "packages=$JSON_ARRAY" >> "$GITHUB_OUTPUT"
           else
-            CHANGED=$(git diff --name-only HEAD~1 HEAD | grep -E '^packages/' | cut -d/ -f2 | sort -u || true)
-            EXISTING=""
-            for pkg in $CHANGED; do
-              if [ -d "packages/$pkg" ] && [ -f "packages/$pkg/$pkg.spec" ]; then
-                EXISTING="${EXISTING}${pkg}\n"
-              fi
-            done
-            if [ -z "$EXISTING" ]; then
-              # Fallback: check all packages if HEAD~1 is not available (e.g. initial push)
-              CHANGED=$(ls packages)
+            if [ "${PUSH_BEFORE}" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "${PUSH_BEFORE}^{commit}" 2>/dev/null; then
+              EXISTING=""
+              for spec in packages/*/*.spec; do
+                pkg=$(basename "$(dirname "$spec")")
+                if [ "$spec" = "packages/${pkg}/${pkg}.spec" ]; then
+                  EXISTING="${EXISTING}${pkg}\n"
+                fi
+              done
+            else
+              CHANGED=$(git diff --name-only "${PUSH_BEFORE}..${PUSH_AFTER}" | grep -E '^packages/' | cut -d/ -f2 | sort -u || true)
+              EXISTING=""
               for pkg in $CHANGED; do
                 if [ -d "packages/$pkg" ] && [ -f "packages/$pkg/$pkg.spec" ]; then
                   EXISTING="${EXISTING}${pkg}\n"
@@ -81,9 +106,9 @@ jobs:
             echo "packages=$JSON_ARRAY" >> "$GITHUB_OUTPUT"
           fi
 
-  build-and-submit:
+  build-and-test:
     needs: determine-packages
-    if: needs.determine-packages.outputs.packages != '[]' && needs.determine-packages.outputs.packages != ''
+    if: github.event_name == 'pull_request' && needs.determine-packages.outputs.packages != '[]' && needs.determine-packages.outputs.packages != ''
     runs-on: ubuntu-latest
     container:
       image: fedora:latest
@@ -92,9 +117,10 @@ jobs:
       matrix:
         package: ${{ fromJson(needs.determine-packages.outputs.packages) }}
     steps:
-      - name: Install build tools and copr-cli
+      - name: Install build tools
         run: |
           dnf install -y --setopt=install_weak_deps=False \
+            make \
             rpm-build \
             rpmdevtools \
             spectool \
@@ -102,7 +128,6 @@ jobs:
             libappstream-glib \
             python3 \
             jq \
-            copr-cli \
             git \
             binutils \
             zstd \
@@ -114,25 +139,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Configure COPR credentials
-        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
-        env:
-          COPR_LOGIN: ${{ secrets.COPR_LOGIN }}
-          COPR_USERNAME: ${{ secrets.COPR_USERNAME }}
-          COPR_TOKEN: ${{ secrets.COPR_TOKEN }}
-          COPR_URL: ${{ secrets.COPR_URL }}
-        run: |
-          mkdir -p ~/.config
-          cat <<EOF > ~/.config/copr
-          [copr-cli]
-          login = ${COPR_LOGIN}
-          username = ${COPR_USERNAME}
-          token = ${COPR_TOKEN}
-          copr_url = ${COPR_URL:-https://copr.fedorainfracloud.org}
-          EOF
-          chmod 600 ~/.config/copr
-
-      - name: Prepare RPM build environment
+      - name: Build SRPM via .copr/Makefile
         run: |
           rpmdev-setuptree
           PKG="${{ matrix.package }}"
@@ -143,18 +150,18 @@ jobs:
             exit 1
           fi
 
-          echo "Copying local sources to ~/rpmbuild/SOURCES/..."
-          cp -v packages/${PKG}/* ~/rpmbuild/SOURCES/ 2>/dev/null || true
-          cp -v "${SPEC_FILE}" ~/rpmbuild/SPECS/
+          make -f .copr/Makefile srpm outdir="${HOME}/rpmbuild/SRPMS" spec="${SPEC_FILE}"
 
-          echo "Downloading remote Source archives..."
-          spectool -g -C ~/rpmbuild/SOURCES/ ~/rpmbuild/SPECS/${PKG}.spec
-
-      - name: Build Binary RPM and Source RPM
+      - name: Build Binary RPM from SRPM
         run: |
           PKG="${{ matrix.package }}"
-          echo "Building binary and source RPM for ${PKG}..."
-          rpmbuild -ba ~/rpmbuild/SPECS/${PKG}.spec
+          SRPM=$(find ~/rpmbuild/SRPMS -maxdepth 1 -name "${PKG}-*.src.rpm" | head -n 1)
+          if [ -z "${SRPM}" ] || [ ! -f "${SRPM}" ]; then
+            echo "Error: SRPM not generated by .copr/Makefile."
+            exit 1
+          fi
+          echo "Rebuilding binary RPM from ${SRPM}..."
+          rpmbuild --rebuild "${SRPM}"
 
       - name: Test RPM installation & dependency resolution
         run: |
@@ -175,42 +182,85 @@ jobs:
             fi
           done
 
-      - name: Submit SRPM to Fedora COPR
-        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+  submit-copr:
+    needs: determine-packages
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && needs.determine-packages.outputs.packages != '[]' && needs.determine-packages.outputs.packages != ''
+    runs-on: ubuntu-latest
+    container:
+      image: fedora:latest
+    steps:
+      - name: Install copr-cli and jq
+        run: |
+          dnf install -y --setopt=install_weak_deps=False copr-cli jq
+
+      - name: Configure COPR credentials
+        env:
+          COPR_LOGIN: ${{ secrets.COPR_LOGIN }}
+          COPR_USERNAME: ${{ secrets.COPR_USERNAME }}
+          COPR_TOKEN: ${{ secrets.COPR_TOKEN }}
+          COPR_URL: ${{ secrets.COPR_URL }}
+        run: |
+          mkdir -p ~/.config
+          (
+            umask 077
+            printf '[copr-cli]\nlogin = %s\nusername = %s\ntoken = %s\ncopr_url = %s\n' \
+              "${COPR_LOGIN}" \
+              "${COPR_USERNAME}" \
+              "${COPR_TOKEN}" \
+              "${COPR_URL:-https://copr.fedorainfracloud.org}" > ~/.config/copr
+          )
+
+      - name: Submit SCM builds to Fedora COPR
         env:
           COPR_PROJECT: ${{ secrets.COPR_PROJECT }}
+          PACKAGES_JSON: ${{ needs.determine-packages.outputs.packages }}
         run: |
-          PKG="${{ matrix.package }}"
-          SRPM=$(find ~/rpmbuild/SRPMS -name "${PKG}-*.src.rpm" | head -n 1)
+          failed=0
+          while IFS= read -r PKG; do
+            [ -z "${PKG}" ] && continue
+            echo "Submitting ${PKG} to COPR project: ${COPR_PROJECT} (commit ${{ github.sha }})..."
+            if ! copr-cli buildscm --nowait "${COPR_PROJECT}" \
+              --type git \
+              --clone-url "https://github.com/${{ github.repository }}.git" \
+              --commit "${{ github.sha }}" \
+              --spec "packages/${PKG}/${PKG}.spec" \
+              --method make_srpm; then
+              echo "::error::Failed to submit ${PKG} to COPR."
+              failed=1
+            fi
+          done < <(jq -r '.[]' <<< "${PACKAGES_JSON}")
 
-          if [ -z "${SRPM}" ] || [ ! -f "${SRPM}" ]; then
-            echo "Error: SRPM not generated."
+          if [ "${failed}" -ne 0 ]; then
             exit 1
           fi
-
-          echo "Submitting ${SRPM} to COPR project: ${COPR_PROJECT}..."
-          copr-cli build --nowait "${COPR_PROJECT}" "${SRPM}"
 
   ci-success:
     name: ci-success
     needs:
       - determine-packages
-      - build-and-submit
+      - build-and-test
+      - submit-copr
     if: always()
     runs-on: ubuntu-latest
     steps:
       - name: Verify all prior jobs passed
         run: |
           echo "determine-packages result: ${{ needs.determine-packages.result }}"
-          echo "build-and-submit result: ${{ needs.build-and-submit.result }}"
+          echo "build-and-test result: ${{ needs.build-and-test.result }}"
+          echo "submit-copr result: ${{ needs.submit-copr.result }}"
 
           if [ "${{ needs.determine-packages.result }}" != "success" ]; then
             echo "::error::determine-packages did not succeed (status: ${{ needs.determine-packages.result }})."
             exit 1
           fi
 
-          if [ "${{ needs.build-and-submit.result }}" = "failure" ] || [ "${{ needs.build-and-submit.result }}" = "cancelled" ]; then
-            echo "::error::build-and-submit failed or was cancelled (status: ${{ needs.build-and-submit.result }})."
+          if [ "${{ needs.build-and-test.result }}" = "failure" ] || [ "${{ needs.build-and-test.result }}" = "cancelled" ]; then
+            echo "::error::build-and-test failed or was cancelled (status: ${{ needs.build-and-test.result }})."
+            exit 1
+          fi
+
+          if [ "${{ needs.submit-copr.result }}" = "failure" ] || [ "${{ needs.submit-copr.result }}" = "cancelled" ]; then
+            echo "::error::submit-copr failed or was cancelled (status: ${{ needs.submit-copr.result }})."
             exit 1
           fi
 
