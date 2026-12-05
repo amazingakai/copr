@@ -27,6 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       packages: ${{ steps.set-matrix.outputs.packages }}
+      copr-targets: ${{ steps.set-matrix.outputs.copr-targets }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -105,6 +106,29 @@ jobs:
             fi
             echo "packages=$JSON_ARRAY" >> "$GITHUB_OUTPUT"
           fi
+
+          jq empty .github/copr-projects.json
+          for spec in packages/*/*.spec; do
+            pkg=$(basename "$(dirname "$spec")")
+            [ "$spec" = "packages/${pkg}/${pkg}.spec" ] || continue
+            proj=$(jq -r --arg pkg "$pkg" '.[$pkg] | if type == "string" and length > 0 then . else empty end' .github/copr-projects.json)
+            if [ -z "$proj" ]; then
+              echo "::error::Missing or invalid COPR project mapping for '${pkg}' in .github/copr-projects.json."
+              exit 1
+            fi
+          done
+
+          COPR_TARGETS=$(jq -c --argjson pkgs "${JSON_ARRAY}" '
+            . as $map |
+            [$pkgs[] | {package: ., project: ($map[.] // "")}]
+          ' .github/copr-projects.json)
+
+          if jq -e 'any(.[]; (.project | type != "string") or (.project | length == 0))' <<< "${COPR_TARGETS}" >/dev/null; then
+            echo "::error::One or more selected packages are missing a valid mapping in .github/copr-projects.json."
+            exit 1
+          fi
+
+          echo "copr-targets=${COPR_TARGETS}" >> "$GITHUB_OUTPUT"
 
   build-and-test:
     needs: determine-packages
@@ -212,23 +236,22 @@ jobs:
 
       - name: Submit SCM builds to Fedora COPR
         env:
-          COPR_PROJECT: ${{ secrets.COPR_PROJECT }}
-          PACKAGES_JSON: ${{ needs.determine-packages.outputs.packages }}
+          COPR_TARGETS: ${{ needs.determine-packages.outputs.copr-targets }}
         run: |
           failed=0
-          while IFS= read -r PKG; do
+          while IFS=$'\t' read -r PKG TARGET_COPR; do
             [ -z "${PKG}" ] && continue
-            echo "Submitting ${PKG} to COPR project: ${COPR_PROJECT} (commit ${{ github.sha }})..."
-            if ! copr-cli buildscm --nowait "${COPR_PROJECT}" \
+            echo "Submitting ${PKG} to COPR project: ${TARGET_COPR} (commit ${{ github.sha }})..."
+            if ! copr-cli buildscm --nowait "${TARGET_COPR}" \
               --type git \
               --clone-url "https://github.com/${{ github.repository }}.git" \
               --commit "${{ github.sha }}" \
               --spec "packages/${PKG}/${PKG}.spec" \
               --method make_srpm; then
-              echo "::error::Failed to submit ${PKG} to COPR."
+              echo "::error::Failed to submit ${PKG} to ${TARGET_COPR}."
               failed=1
             fi
-          done < <(jq -r '.[]' <<< "${PACKAGES_JSON}")
+          done < <(jq -r '.[] | [.package, .project] | @tsv' <<< "${COPR_TARGETS}")
 
           if [ "${failed}" -ne 0 ]; then
             exit 1
