@@ -1,5 +1,5 @@
 Name:           delta
-Version:        0.31.2
+Version:        0.31.3
 Release:        1%{?dist}
 Summary:        AI-native collaborative code editor by Zed Industries
 
@@ -84,6 +84,9 @@ test -L %{buildroot}%{_bindir}/delta-app
 %{_datadir}/icons/hicolor/*/apps/dev.zed.Delta.png
 
 %changelog
+* Tue Dec 08 2026 Azhar Momin <azhar-momin@outlook.com> - 0.31.3-1
+- Upstream release update to 0.31.3
+
 * Fri Dec 04 2026 Azhar Momin <azhar-momin@outlook.com> - 0.31.2-1
 - Upstream release update to 0.31.2
 
