@@ -6,9 +6,8 @@ Summary:        AI-native collaborative code editor by Zed Industries
 License:        Proprietary
 URL:            https://delta.dev
 Source0:        https://releases.delta.dev/releases/stable/%{version}/delta-linux-x86_64.tar.gz
-Source1:        https://releases.delta.dev/releases/stable/%{version}/delta-linux-aarch64.tar.gz
 
-ExclusiveArch:  x86_64 aarch64
+ExclusiveArch:  x86_64
 
 # git-delta in Fedora official repos provides an unrelated /usr/bin/delta git pager
 Conflicts:      git-delta
@@ -38,11 +37,7 @@ and integrated autonomous AI coding agents.
 
 %prep
 %setup -q -c -T -n delta-%{version}
-%ifarch x86_64
 tar -xzf %{SOURCE0} --strip-components=1
-%elifarch aarch64
-tar -xzf %{SOURCE1} --strip-components=1
-%endif
 
 %build
 # Pre-compiled native release; no compilation needed
@@ -86,6 +81,7 @@ test -L %{buildroot}%{_bindir}/delta-app
 %changelog
 * Tue Dec 08 2026 Azhar Momin <azhar-momin@outlook.com> - 0.31.3-1
 - Upstream release update to 0.31.3
+- Drop aarch64 (no longer provided upstream as of 0.31.3)
 
 * Fri Dec 04 2026 Azhar Momin <azhar-momin@outlook.com> - 0.31.2-1
 - Upstream release update to 0.31.2
