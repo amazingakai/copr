@@ -1,6 +1,6 @@
 Name:           antigravity-ide
-Version:        2.9.0
-%global build_id 4671306730438656
+Version:        2.10.0
+%global build_id 5643617398816768
 Release:        1%{?dist}
 Summary:        Google Antigravity Standalone IDE
 
@@ -109,6 +109,9 @@ appstream-util validate-relax --nonet %{buildroot}%{_datadir}/metainfo/antigravi
 %{_datadir}/zsh/site-functions/_antigravity-ide
 
 %changelog
+* Tue Dec 08 2026 Azhar Momin <azhar-momin@outlook.com> - 2.10.0-1
+- Upstream release update to 2.10.0
+
 * Wed Nov 25 2026 Azhar Momin <azhar-momin@outlook.com> - 2.9.0-1
 - Upstream release update to 2.9.0
 

@@ -140,7 +140,7 @@ PACKAGES: dict[str, PackageDefinition] = {
         api_url="https://delta.dev/api/releases/stable/latest/asset?asset=delta&os=linux&arch=x86_64",
         build_urls=lambda v, _: (
             f"https://releases.delta.dev/releases/stable/{v}/delta-linux-x86_64.tar.gz",
-            f"https://releases.delta.dev/releases/stable/{v}/delta-linux-aarch64.tar.gz",
+            "N/A",
         ),
     ),
 }
