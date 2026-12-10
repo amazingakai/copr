@@ -1,5 +1,5 @@
 Name:           zed
-Version:        1.31.0
+Version:        1.32.0
 Release:        1%{?dist}
 Summary:        High-performance, multiplayer code editor
 
@@ -76,6 +76,9 @@ test -L %{buildroot}%{_bindir}/zed
 %{_datadir}/icons/hicolor/*/apps/zed.png
 
 %changelog
+* Thu Dec 10 2026 Azhar Momin <azhar-momin@outlook.com> - 1.32.0-1
+- Upstream release update to 1.32.0
+
 * Thu Dec 03 2026 Azhar Momin <azhar-momin@outlook.com> - 1.31.0-1
 - Upstream release update to 1.31.0
 
