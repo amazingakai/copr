@@ -1,6 +1,6 @@
 Name:           antigravity
-Version:        2.39.0
-%global build_id 6460267027103744
+Version:        2.40.0
+%global build_id 5902526466359296
 Release:        1%{?dist}
 Summary:        Google Antigravity Desktop Client
 
@@ -105,6 +105,9 @@ appstream-util validate-relax --nonet %{buildroot}%{_datadir}/metainfo/antigravi
 %{_datadir}/icons/hicolor/512x512/apps/antigravity.png
 
 %changelog
+* Sat Dec 12 2026 Azhar Momin <azhar-momin@outlook.com> - 2.40.0-1
+- Upstream release update to 2.40.0
+
 * Tue Dec 08 2026 Azhar Momin <azhar-momin@outlook.com> - 2.39.0-1
 - Upstream release update to 2.39.0
 
