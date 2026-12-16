@@ -1,6 +1,6 @@
 Name:           antigravity
-Version:        2.40.0
-%global build_id 5902526466359296
+Version:        2.41.1
+%global build_id 6030960702128128
 Release:        1%{?dist}
 Summary:        Google Antigravity Desktop Client
 
@@ -9,8 +9,7 @@ URL:            https://antigravity.google
 Source0:        https://storage.googleapis.com/antigravity-public/antigravity-hub/%{version}-%{build_id}/linux-x64/Antigravity.tar.gz#/Antigravity-x64-%{version}.tar.gz
 Source1:        https://storage.googleapis.com/antigravity-public/antigravity-hub/%{version}-%{build_id}/linux-arm/Antigravity.tar.gz#/Antigravity-arm64-%{version}.tar.gz
 Source2:        antigravity.desktop
-Source3:        patch-kdecoration.py
-Source4:        antigravity.appdata.xml
+Source3:        antigravity.appdata.xml
 
 ExclusiveArch:  x86_64 aarch64
 
@@ -43,9 +42,6 @@ tar -xzf %{SOURCE0} --strip-components=1
 tar -xzf %{SOURCE1} --strip-components=1
 %endif
 
-# Patch app.asar to fix titleBarOverlay collision in KDE Plasma 6
-python3 %{SOURCE3} resources/app.asar
-
 # Remove in-app updater configuration so DNF manages application lifecycle
 rm -f resources/app-update.yml
 
@@ -73,7 +69,7 @@ desktop-file-install --dir=%{buildroot}%{_datadir}/applications %{SOURCE2}
 
 # Install AppStream metadata
 mkdir -p %{buildroot}%{_datadir}/metainfo
-install -m 644 %{SOURCE4} %{buildroot}%{_datadir}/metainfo/antigravity.appdata.xml
+install -m 644 %{SOURCE3} %{buildroot}%{_datadir}/metainfo/antigravity.appdata.xml
 
 # Extract high-resolution application icon from app.asar
 mkdir -p %{buildroot}%{_datadir}/pixmaps
@@ -105,6 +101,10 @@ appstream-util validate-relax --nonet %{buildroot}%{_datadir}/metainfo/antigravi
 %{_datadir}/icons/hicolor/512x512/apps/antigravity.png
 
 %changelog
+* Wed Dec 16 2026 Azhar Momin <azhar-momin@outlook.com> - 2.41.1-1
+- Upstream release update to 2.41.1
+- Drop patch-kdecoration.py (upstream now sets titleBarOverlay: false natively)
+
 * Sat Dec 12 2026 Azhar Momin <azhar-momin@outlook.com> - 2.40.0-1
 - Upstream release update to 2.40.0
 
