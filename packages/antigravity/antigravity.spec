@@ -1,6 +1,6 @@
 Name:           antigravity
-Version:        2.41.1
-%global build_id 6030960702128128
+Version:        2.41.2
+%global build_id 6477684595884032
 Release:        1%{?dist}
 Summary:        Google Antigravity Desktop Client
 
@@ -101,6 +101,9 @@ appstream-util validate-relax --nonet %{buildroot}%{_datadir}/metainfo/antigravi
 %{_datadir}/icons/hicolor/512x512/apps/antigravity.png
 
 %changelog
+* Thu Dec 17 2026 Azhar Momin <azhar-momin@outlook.com> - 2.41.2-1
+- Upstream release update to 2.41.2
+
 * Wed Dec 16 2026 Azhar Momin <azhar-momin@outlook.com> - 2.41.1-1
 - Upstream release update to 2.41.1
 - Drop patch-kdecoration.py (upstream now sets titleBarOverlay: false natively)
