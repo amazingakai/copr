@@ -1,5 +1,5 @@
 Name:           claude-desktop
-Version:        19.28495.1
+Version:        19.39161.1
 Release:        1%{?dist}
 Summary:        Claude Desktop - Desktop application for Claude with Code agent and MCP
 
@@ -86,6 +86,9 @@ appstream-util validate-relax --nonet %{buildroot}%{_datadir}/metainfo/com.anthr
 %{_datadir}/icons/hicolor/*/apps/claude-desktop.png
 
 %changelog
+* Fri Dec 18 2026 Azhar Momin <azhar-momin@outlook.com> - 19.39161.1-1
+- Upstream release update to 19.39161.1
+
 * Wed Dec 16 2026 Azhar Momin <azhar-momin@outlook.com> - 19.28495.1-1
 - Upstream release update to 19.28495.1
 
