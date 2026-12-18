@@ -56,12 +56,12 @@ mkdir -p %{buildroot}/opt/antigravity
 cp -a . %{buildroot}/opt/antigravity/
 
 # Ensure executable and sandbox permissions
-chmod 755 %{buildroot}/opt/antigravity/antigravity
+chmod 755 %{buildroot}/opt/antigravity/antigravity-app
 chmod 4755 %{buildroot}/opt/antigravity/chrome-sandbox 2>/dev/null || true
 
 # Create symlink in /usr/bin
 mkdir -p %{buildroot}%{_bindir}
-ln -sf /opt/antigravity/antigravity %{buildroot}%{_bindir}/antigravity
+ln -sf /opt/antigravity/antigravity-app %{buildroot}%{_bindir}/antigravity
 
 # Install desktop entry
 mkdir -p %{buildroot}%{_datadir}/applications
@@ -103,6 +103,7 @@ appstream-util validate-relax --nonet %{buildroot}%{_datadir}/metainfo/antigravi
 %changelog
 * Fri Dec 18 2026 Azhar Momin <azhar-momin@outlook.com> - 2.42.0-1
 - Upstream release update to 2.42.0
+- Update binary entrypoint to antigravity-app
 
 * Thu Dec 17 2026 Azhar Momin <azhar-momin@outlook.com> - 2.41.3-1
 - Upstream release update to 2.41.3
