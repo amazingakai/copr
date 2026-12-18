@@ -1,5 +1,5 @@
 Name:           claude-code
-Version:        2.1.352
+Version:        2.1.353
 Release:        1%{?dist}
 Summary:        Claude Code - Agentic coding assistant for your terminal
 
@@ -51,6 +51,9 @@ ln -sf claude %{buildroot}%{_bindir}/claude-code
 %{_bindir}/claude-code
 
 %changelog
+* Fri Dec 18 2026 Azhar Momin <azhar-momin@outlook.com> - 2.1.353-1
+- Upstream release update to 2.1.353
+
 * Thu Dec 17 2026 Azhar Momin <azhar-momin@outlook.com> - 2.1.352-1
 - Upstream release update to 2.1.352
 
