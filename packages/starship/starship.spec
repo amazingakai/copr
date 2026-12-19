@@ -1,5 +1,5 @@
 Name:           starship
-Version:        1.28.0
+Version:        1.28.1
 Release:        1%{?dist}
 Summary:        The cross-shell prompt for astronauts
 
@@ -58,6 +58,9 @@ test -x %{buildroot}%{_bindir}/starship
 %{_datadir}/fish/vendor_completions.d/starship.fish
 
 %changelog
+* Sat Dec 19 2026 Azhar Momin <azhar-momin@outlook.com> - 1.28.1-1
+- Upstream release update to 1.28.1
+
 * Sun Dec 06 2026 Azhar Momin <azhar-momin@outlook.com> - 1.28.0-1
 - Upstream release update to 1.28.0
 
