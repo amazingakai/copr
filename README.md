@@ -6,7 +6,7 @@
 [![Upstream Version Checker](https://github.com/amazingakai/copr/actions/workflows/version-check.yml/badge.svg)](https://github.com/amazingakai/copr/actions/workflows/version-check.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-Personal Fedora COPR repositories for custom, repackaged, and patched RPMs, organized into separate COPR projects by vendor/app.
+Personal Fedora COPR repositories for open-source RPMs, organized into separate COPR projects by app.
 
 **COPR Profile:** [copr.fedorainfracloud.org/coprs/amazingakai](https://copr.fedorainfracloud.org/coprs/amazingakai/)
 
@@ -17,50 +17,26 @@ Personal Fedora COPR repositories for custom, repackaged, and patched RPMs, orga
 Enable only the COPR project(s) you want and install the corresponding package(s):
 
 ```bash
-# Antigravity (Desktop Client, CLI, Standalone IDE)
-sudo dnf copr enable amazingakai/antigravity
-sudo dnf install -y antigravity antigravity-cli antigravity-ide
-
-# Claude (Claude Code CLI & Claude Desktop)
-sudo dnf copr enable amazingakai/claude
-sudo dnf install -y claude-code claude-desktop
-
-# Zed & Delta
-sudo dnf copr enable amazingakai/zed-industries
-sudo dnf install -y zed delta
-
 # Starship Prompt
 sudo dnf copr enable amazingakai/starship
 sudo dnf install -y starship
 
-# Slack Desktop Client
-sudo dnf copr enable amazingakai/slack
-sudo dnf install -y slack
-
-# Zoom Workplace
-sudo dnf copr enable amazingakai/zoom
-sudo dnf install -y zoom
+# Zed Editor
+sudo dnf copr enable amazingakai/zed-industries
+sudo dnf install -y zed
 ```
 
 ---
 
 ## Available Packages
 
-| Package               | Command           | Version        | COPR Project                                                                                        | Build Status                                                                                                                                                                                                                     | Description                               |
-| :-------------------- | :---------------- | :------------- | :-------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------- |
-| **`antigravity`**     | `antigravity`     | `2.42.0-1`     | [`amazingakai/antigravity`](https://copr.fedorainfracloud.org/coprs/amazingakai/antigravity/)       | [![Build Status](https://copr.fedorainfracloud.org/coprs/amazingakai/antigravity/package/antigravity/status_image/last_build.png)](https://copr.fedorainfracloud.org/coprs/amazingakai/antigravity/package/antigravity/)         | Google Antigravity Desktop Client         |
-| **`antigravity-cli`** | `agy`             | `1.6.1-1`     | [`amazingakai/antigravity`](https://copr.fedorainfracloud.org/coprs/amazingakai/antigravity/)       | [![Build Status](https://copr.fedorainfracloud.org/coprs/amazingakai/antigravity/package/antigravity-cli/status_image/last_build.png)](https://copr.fedorainfracloud.org/coprs/amazingakai/antigravity/package/antigravity-cli/) | Google Antigravity CLI terminal interface |
-| **`antigravity-ide`** | `antigravity-ide` | `2.10.0-1`      | [`amazingakai/antigravity`](https://copr.fedorainfracloud.org/coprs/amazingakai/antigravity/)       | [![Build Status](https://copr.fedorainfracloud.org/coprs/amazingakai/antigravity/package/antigravity-ide/status_image/last_build.png)](https://copr.fedorainfracloud.org/coprs/amazingakai/antigravity/package/antigravity-ide/) | Google Antigravity Standalone IDE         |
-| **`claude-code`**     | `claude`          | `2.1.353-1`    | [`amazingakai/claude`](https://copr.fedorainfracloud.org/coprs/amazingakai/claude/)                 | [![Build Status](https://copr.fedorainfracloud.org/coprs/amazingakai/claude/package/claude-code/status_image/last_build.png)](https://copr.fedorainfracloud.org/coprs/amazingakai/claude/package/claude-code/)                   | Claude Code Terminal Agent CLI            |
-| **`claude-desktop`**  | `claude-desktop`  | `19.39161.4-1` | [`amazingakai/claude`](https://copr.fedorainfracloud.org/coprs/amazingakai/claude/)                 | [![Build Status](https://copr.fedorainfracloud.org/coprs/amazingakai/claude/package/claude-desktop/status_image/last_build.png)](https://copr.fedorainfracloud.org/coprs/amazingakai/claude/package/claude-desktop/)             | Claude Desktop Application & Code Agent   |
-| **`delta`**           | `delta`           | `0.33.0-1`     | [`amazingakai/zed-industries`](https://copr.fedorainfracloud.org/coprs/amazingakai/zed-industries/) | [![Build Status](https://copr.fedorainfracloud.org/coprs/amazingakai/zed-industries/package/delta/status_image/last_build.png)](https://copr.fedorainfracloud.org/coprs/amazingakai/zed-industries/package/delta/)               | AI-native Collaborative Code Editor       |
-| **`zed`**             | `zed`             | `1.33.0-1`     | [`amazingakai/zed-industries`](https://copr.fedorainfracloud.org/coprs/amazingakai/zed-industries/) | [![Build Status](https://copr.fedorainfracloud.org/coprs/amazingakai/zed-industries/package/zed/status_image/last_build.png)](https://copr.fedorainfracloud.org/coprs/amazingakai/zed-industries/package/zed/)                   | High-performance, Multiplayer Code Editor |
-| **`starship`**        | `starship`        | `1.28.1-1`     | [`amazingakai/starship`](https://copr.fedorainfracloud.org/coprs/amazingakai/starship/)             | [![Build Status](https://copr.fedorainfracloud.org/coprs/amazingakai/starship/package/starship/status_image/last_build.png)](https://copr.fedorainfracloud.org/coprs/amazingakai/starship/package/starship/)                     | Cross-shell Prompt for Astronauts         |
-| **`slack`**           | `slack`           | `4.53.304-1`   | [`amazingakai/slack`](https://copr.fedorainfracloud.org/coprs/amazingakai/slack/)                   | [![Build Status](https://copr.fedorainfracloud.org/coprs/amazingakai/slack/package/slack/status_image/last_build.png)](https://copr.fedorainfracloud.org/coprs/amazingakai/slack/package/slack/)                                 | Slack Desktop Client                      |
-| **`zoom`**            | `zoom`            | `7.2.5.6661-1` | [`amazingakai/zoom`](https://copr.fedorainfracloud.org/coprs/amazingakai/zoom/)                     | [![Build Status](https://copr.fedorainfracloud.org/coprs/amazingakai/zoom/package/zoom/status_image/last_build.png)](https://copr.fedorainfracloud.org/coprs/amazingakai/zoom/package/zoom/)                                     | Zoom Workplace Video Conferencing         |
+| Package        | Command    | Version    | COPR Project                                                                                        | Build Status                                                                                                                                                                                                     | Description                               |
+| :------------- | :--------- | :------------- | :-------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------- |
+| **`starship`** | `starship` | `1.28.1-1` | [`amazingakai/starship`](https://copr.fedorainfracloud.org/coprs/amazingakai/starship/)             | [![Build Status](https://copr.fedorainfracloud.org/coprs/amazingakai/starship/package/starship/status_image/last_build.png)](https://copr.fedorainfracloud.org/coprs/amazingakai/starship/package/starship/)     | Cross-shell Prompt for Astronauts         |
+| **`zed`**      | `zed`      | `1.33.0-1` | [`amazingakai/zed-industries`](https://copr.fedorainfracloud.org/coprs/amazingakai/zed-industries/) | [![Build Status](https://copr.fedorainfracloud.org/coprs/amazingakai/zed-industries/package/zed/status_image/last_build.png)](https://copr.fedorainfracloud.org/coprs/amazingakai/zed-industries/package/zed/) | High-performance, Multiplayer Code Editor |
 
 ---
 
 ## License
 
-This packaging repository and automation scripts are licensed under the [MIT License](LICENSE). Google Antigravity, Antigravity IDE, `agy`, Slack, Zoom, Claude Desktop, Claude Code, Zed, and Delta binaries are subject to their respective terms of service and software licenses.
+This packaging repository and automation scripts are licensed under the [MIT License](LICENSE). Starship and Zed are subject to their respective open-source licenses.

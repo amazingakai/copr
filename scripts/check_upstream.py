@@ -53,42 +53,6 @@ class PackageDefinition:
 
 
 PACKAGES: dict[str, PackageDefinition] = {
-    "antigravity": PackageDefinition(
-        name="antigravity",
-        source_type="updater_api",
-        api_url="https://antigravity-hub-auto-updater-974169037036.us-central1.run.app/releases",
-        build_urls=lambda v, b: (
-            f"https://storage.googleapis.com/antigravity-public/antigravity-hub/{v}-{b}/linux-x64/Antigravity.tar.gz",
-            f"https://storage.googleapis.com/antigravity-public/antigravity-hub/{v}-{b}/linux-arm/Antigravity.tar.gz",
-        ),
-    ),
-    "antigravity-ide": PackageDefinition(
-        name="antigravity-ide",
-        source_type="updater_api",
-        api_url="https://antigravity-ide-auto-updater-974169037036.us-central1.run.app/releases",
-        build_urls=lambda v, b: (
-            f"https://edgedl.me.gvt1.com/edgedl/release2/j0qc3/antigravity/stable/{v}-{b}/linux-x64/Antigravity%20IDE.tar.gz",
-            f"https://edgedl.me.gvt1.com/edgedl/release2/j0qc3/antigravity/stable/{v}-{b}/linux-arm/Antigravity%20IDE.tar.gz",
-        ),
-    ),
-    "antigravity-cli": PackageDefinition(
-        name="antigravity-cli",
-        source_type="github_api",
-        api_url="https://api.github.com/repos/google-antigravity/antigravity-cli/releases/latest",
-        build_urls=lambda v, _: (
-            f"https://github.com/google-antigravity/antigravity-cli/releases/download/{v}/agy_cli_linux_x64.tar.gz",
-            f"https://github.com/google-antigravity/antigravity-cli/releases/download/{v}/agy_cli_linux_arm64.tar.gz",
-        ),
-    ),
-    "slack": PackageDefinition(
-        name="slack",
-        source_type="slack_web",
-        api_url="https://slack.com/release-notes/linux",
-        build_urls=lambda v, _: (
-            f"https://downloads.slack-edge.com/desktop-releases/linux/x64/{v}/slack-{v}-0.1.el8.x86_64.rpm",
-            "N/A",
-        ),
-    ),
     "starship": PackageDefinition(
         name="starship",
         source_type="github_api",
@@ -98,33 +62,6 @@ PACKAGES: dict[str, PackageDefinition] = {
             f"https://github.com/starship/starship/releases/download/v{v}/starship-aarch64-unknown-linux-musl.tar.gz",
         ),
     ),
-    "zoom": PackageDefinition(
-        name="zoom",
-        source_type="zoom_redirect",
-        api_url="https://zoom.us/client/latest/zoom_x86_64.rpm",
-        build_urls=lambda v, _: (
-            f"https://cdn.zoom.us/prod/{v}/zoom_x86_64.rpm",
-            "N/A",
-        ),
-    ),
-    "claude-desktop": PackageDefinition(
-        name="claude-desktop",
-        source_type="claude_desktop_apt",
-        api_url="https://downloads.claude.ai/claude-desktop/apt/stable/dists/stable/main/binary-amd64/Packages",
-        build_urls=lambda v, _: (
-            f"https://downloads.claude.ai/claude-desktop/apt/stable/pool/main/c/claude-desktop/claude-desktop_{v}_amd64.deb",
-            "N/A",
-        ),
-    ),
-    "claude-code": PackageDefinition(
-        name="claude-code",
-        source_type="claude_code_version",
-        api_url="https://downloads.claude.ai/claude-code-releases/latest",
-        build_urls=lambda v, _: (
-            f"https://downloads.claude.ai/claude-code-releases/{v}/linux-x64/claude.zst",
-            f"https://downloads.claude.ai/claude-code-releases/{v}/linux-arm64/claude.zst",
-        ),
-    ),
     "zed": PackageDefinition(
         name="zed",
         source_type="github_api",
@@ -132,15 +69,6 @@ PACKAGES: dict[str, PackageDefinition] = {
         build_urls=lambda v, _: (
             f"https://github.com/zed-industries/zed/releases/download/v{v}/zed-linux-x86_64.tar.gz",
             f"https://github.com/zed-industries/zed/releases/download/v{v}/zed-linux-aarch64.tar.gz",
-        ),
-    ),
-    "delta": PackageDefinition(
-        name="delta",
-        source_type="delta_api",
-        api_url="https://delta.dev/api/releases/stable/latest/asset?asset=delta&os=linux&arch=x86_64",
-        build_urls=lambda v, _: (
-            f"https://releases.delta.dev/releases/stable/{v}/delta-linux-x86_64.tar.gz",
-            "N/A",
         ),
     ),
 }
